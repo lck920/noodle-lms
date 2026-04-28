@@ -1,0 +1,111 @@
+<%@ Master Language="C#" AutoEventWireup="true" CodeBehind="Site.master.cs" Inherits="NoodleLearningSystem.Site" %>
+
+<!DOCTYPE html>
+<html lang="en">
+<head runat="server">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title><%: Page.Title %> - Noodle Learning</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+    <link href="~/Content/site.css?v=2026_retro_v3" rel="stylesheet" />
+    <asp:ContentPlaceHolder ID="HeadContent" runat="server">
+    </asp:ContentPlaceHolder>
+</head>
+<body>
+    <form id="form1" runat="server" style="display: flex; flex-direction: column; min-height: 100vh;">
+        <header>
+            <div class="navbar">
+                <a href="~/" runat="server" class="logo">
+                    <img src="/Images/noodle-logo.png" alt="Noodle Learning" class="logo-img" style="height: 50px; width: auto;" />
+                </a>
+                <nav class="nav-links">
+                    <a href="~/Default.aspx" runat="server">Home</a>
+                    <a href="~/Courses/Courses.aspx" runat="server">Courses</a>
+                    <a href="~/Courses/VirtualLab.aspx" runat="server">Virtual Lab</a>
+
+                    <% if (Session["UserId"] == null) { %>
+                        <a href="~/Auth/Login.aspx" runat="server">Login</a>
+                        <a href="~/Auth/Register.aspx" runat="server">Register</a>
+                    <% } else { %>
+                        <% string role = (string)Session["Role"]; %>
+
+                        <% if (role == "Admin") { %>
+                            <a href="~/Admin/Dashboard.aspx" runat="server">Dashboard</a>
+                            <a href="~/Admin/ManageUsers.aspx" runat="server">Manage Users</a>
+                            <a href="~/Support/CustomerSupport.aspx" runat="server">Customer Support</a>
+                        <% } else if (role == "Lecturer") { %>
+                            <a href="~/Lecturer/Dashboard.aspx" runat="server">Dashboard</a>
+                            <a href="~/Lecturer/ManageCourses.aspx" runat="server">Manage Courses</a>
+                            <a href="~/Support/CustomerSupport.aspx" runat="server">Customer Support</a>
+                        <% } else { %>
+                            <a href="~/Member/Dashboard.aspx" runat="server">My Dashboard</a>
+                            <a href="~/Support/CustomerSupport.aspx" runat="server">Customer Support</a>
+                        <% } %>
+
+                        <%-- Profile link works for all roles --%>
+                        <% string profileUrl = role == "Admin" ? ResolveUrl("~/Admin/Profile.aspx")
+                                             : role == "Lecturer" ? ResolveUrl("~/Lecturer/Profile.aspx")
+                                             : ResolveUrl("~/Member/Profile.aspx"); %>
+                        <a href='<%= profileUrl %>' style="color: inherit; text-decoration: none; font-weight: 600;">
+                            Hello, <%: Session["FullName"] %>
+                        </a>
+                        <a href="~/Auth/Logout.aspx" runat="server">Logout</a>
+                    <% } %>
+                </nav>
+            </div>
+        </header>
+
+        <main>
+            <asp:ContentPlaceHolder ID="MainContent" runat="server">
+            </asp:ContentPlaceHolder>
+        </main>
+
+        <footer>
+            <p>&copy; <%: DateTime.Now.Year %> - Noodle Learning System</p>
+        </footer>
+    </form>
+
+    <%-- ===== SESSION / BFCACHE SECURITY GUARD =====
+         The browser back-forward cache (bfcache) restores a live page snapshot
+         and completely bypasses HTTP cache headers.  This script detects that
+         restore and immediately asks the SERVER whether the session is still
+         valid. If it is not, the user is redirected to Login. =====--%>
+    <script>
+        (function () {
+            // Only guard pages that require authentication.
+            // Public pages (Login, Register, Default, Courses, etc.) must be excluded
+            // to prevent an infinite redirect loop for unauthenticated users.
+            var path = window.location.pathname.toLowerCase();
+            var protectedPaths = ['/admin/', '/member/', '/lecturer/', 'virtuallab.aspx'];
+            var isProtectedPage = protectedPaths.some(function (p) {
+                return path.indexOf(p) !== -1;
+            });
+
+            if (!isProtectedPage) return; // guest-accessible page – nothing to guard
+
+            window.addEventListener('pageshow', function (e) {
+                // Fires on every page show, INCLUDING bfcache restores (e.persisted === true).
+                // Always ping the server so rapid login/logout/back cycles are caught.
+                fetch('<%= ResolveUrl("~/Auth/CheckSession.aspx") %>?_t=' + Date.now(), {
+                    method: 'GET',
+                    cache: 'no-store',
+                    credentials: 'same-origin'
+                })
+                .then(function (r) { return r.text(); })
+                .then(function (status) {
+                    if (status.trim() !== 'ok') {
+                        window.location.replace('<%= ResolveUrl("~/Auth/Login.aspx") %>');
+                    }
+                })
+                .catch(function () {
+                    // Network error – be conservative and send to Login
+                    window.location.replace('<%= ResolveUrl("~/Auth/Login.aspx") %>');
+                });
+            });
+
+            // Opt out of bfcache in Firefox / legacy browsers
+            window.addEventListener('unload', function () { /* bfcache opt-out */ });
+        })();
+    </script>
+</body>
+</html>
